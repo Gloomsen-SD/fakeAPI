@@ -1,0 +1,2 @@
+# Desktop app only; headless mode (python main.py -dashboard) needs no packages.
+customtkinter>=5.2

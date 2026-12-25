@@ -1,0 +1,91 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><link rel="icon" href="/favicon.ico"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{fake:api} server</title>
+<style>
+:root{color-scheme:light dark;--line:color-mix(in srgb,CanvasText 20%,Canvas);--panel:color-mix(in srgb,CanvasText 4%,Canvas);--head:color-mix(in srgb,CanvasText 9%,Canvas)}*{box-sizing:border-box}
+body{margin:0;background:Canvas;color:CanvasText;font:14px/1.5 system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:10px 20px;border-bottom:1px solid var(--line)}
+h1{margin:0;font:900 24px "Courier New",monospace;color:GrayText}h1 span{color:#e53935}h1 small{font:12px system-ui;margin-left:8px}h2,h3{font-weight:400;border-bottom:1px solid var(--line)}
+#layout{padding:0 20px 20px}code{word-break:break-all;background:var(--head)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;border:1px solid var(--line)}th,td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--line)}th{background:var(--head)}tbody tr:nth-child(even){background:var(--panel)}
+input,select{font:inherit;padding:4px 6px;width:100%;min-width:60px}input[type=checkbox]{width:auto;min-width:0}
+button{font:inherit;padding:4px 12px;margin-right:4px;white-space:nowrap;cursor:pointer}.green,.red,.toast{color:#fff;border:0;border-radius:4px}.green{background:#2e7d32}.red{background:#c62828}.err{color:#e53935}
+#toasts{position:fixed;right:16px;bottom:16px}.toast{margin-top:8px;padding:10px 16px;background:#2e7d32}.toast.bad{background:#c62828}
+pre{white-space:pre-wrap;word-break:break-all;background:var(--panel);border:1px solid var(--line);padding:8px;max-height:30vh;overflow:auto}
+dialog{width:min(660px,92vw);background:Canvas;color:CanvasText;border:1px solid var(--line)}
+html[data-theme=System] body,html[data-theme=System] dialog{background:#f0f0f0}html[data-theme=System] table,html[data-theme=System] pre{background:#fff}
+html[data-theme=Light] body,html[data-theme=Light] dialog{background:#fff}html[data-theme=Light] button:not(.green,.red){background:#0067c0;color:#fff;border:0;border-radius:4px}
+</style>
+<header><h1><img src="/assets/app.png" alt="" style="height:30px;vertical-align:middle;margin-right:10px" onerror="this.outerHTML='{fake:api} '">server<small>2.1 β</small></h1><span><button id="theme"></button><button id="add">New Fake</button><button id="allStart" class="green">Start all</button><button id="allStop" class="red">Stop all</button><button id="info">Help</button></span></header>
+<div id="layout"><main><p id="msg" class="err"></p>
+<h2>Servers</h2><div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="servers"></tbody></table></div>
+<h2>APIs</h2><div id="apis"></div>
+<h2>Requests</h2><input id="q" placeholder="Filter"><div class="scroll"><table><tbody id="rows"></tbody></table></div><div id="detail"></div></main>
+</div><dialog id="dlg"><form method="dialog"><button>Close</button></form><div id="help"></div></dialog><dialog id="apidlg"><h3 id="apititle"></h3><p id="newfields"><input id="newname" placeholder="Name (empty = automatic)"><input id="newport" placeholder="Port (empty = automatic)"></p><div id="checks"></div><p><button id="apiok" class="green">OK</button><button id="apicancel" class="gray">Cancel</button></p></dialog><div id="toasts" role="status"></div>
+<script>
+const $=id=>document.getElementById(id),el=(t,text,cls)=>{const e=document.createElement(t);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
+if(location.hash.length>1){sessionStorage.t=location.hash.slice(1);history.replaceState(null,'','/')}
+const head={'X-Token':sessionStorage.t||'','X-Tab':Math.random().toString(36).slice(2)};
+addEventListener('pagehide',()=>fetch('/api/bye',{method:'POST',headers:head,keepalive:true}));
+const GROUPS={LLM:[['OpenAI /v1','POST /v1/chat/completions',/v1\/chat\/completions$/],['OpenAI /v0','POST /v0/chat/completions',/^\/v0\//],['Anthropic','POST /v1/messages',/\/v1\/messages$/],['Gemini','POST /v1beta/models/{model}:generateContent, :streamGenerateContent',/enerateContent$/],['Ollama','POST /api/chat',/\/api\/chat$/],['Embeddings','POST /v1/embeddings',/embeddings$/],['LM Studio','/api/v1/..., /api/v0/...',/^\/api\/v[01]\/(models|chat|completions|embeddings)/]],
+TTS:[['QwenTTS','POST /api/v1/services/aigc/multimodal-generation/generation',/multimodal-generation/],['PiperTTS','POST /synthesize',/^\/(synthesize)?$/],['OpenAI','POST /v1/audio/speech',/audio\/speech$/],['ElevenLabs','POST /v1/text-to-speech/{voice}[/stream]',/text-to-speech/]],
+IMG:[['OpenAI Images','POST /v1/images/generations',/images\/generations$/],['SD WebUI','POST /sdapi/v1/txt2img',/txt2img$/]]};
+const STATUS=['GET /health','GET /healthz','GET /','GET /__metrics','GET /v1/models','GET /models','GET /api/tags'];
+const md=text=>{const box=$('help');box.replaceChildren();for(let l of text.split('\n')){let tag='p';const m=l.match(/^(#{1,2}|-) /);if(m){tag={'#':'h2','##':'h3','-':'li'}[m[1]];l=l.slice(m[0].length)}if(!l)continue;const e=el(tag);for(const p of l.split(/(\*\*.+?\*\*|`.+?`)/))e.append(p.startsWith('**')?el('b',p.slice(2,-2)):p.startsWith('`')?el('code',p.slice(1,-1)):p);box.append(e)}};
+$('info').onclick=async()=>{md(await (await fetch('/help.md')).text());$('dlg').showModal()};
+$('allStart').onclick=()=>rows.filter(r=>!r.running).forEach(r=>send('start',r));$('allStop').onclick=()=>rows.filter(r=>r.running).forEach(r=>send('stop',r));
+const THEMES={System:'light',Light:'light',Dark:'dark'};
+function theme(n){document.documentElement.style.colorScheme=THEMES[n];localStorage.theme=n;document.documentElement.dataset.theme=n;$('theme').textContent='Theme: '+n}
+theme(THEMES[localStorage.theme]?localStorage.theme:'System');$('theme').onclick=()=>{const k=Object.keys(THEMES);theme(k[(k.indexOf(localStorage.theme)+1)%3])};
+function toast(text,bad){const t=el('div',text,'toast'+(bad?' bad':''));$('toasts').append(t);setTimeout(()=>t.remove(),3500)}
+const FIELDS={name:'Name',host:'Host',port:'Port',code:'HTTP',delay:'Delay ms',key:'API-Key',answer:'Response',every:'Every N',abort:'Cut after',tools:'Tools'};
+const OPTIONS={host:['localhost','127.0.0.1','0.0.0.0'],code:[200,400,401,403,404,408,429,500,502,503,504]};
+$('head').append(...[...Object.values(FIELDS),'APIs','Status','Action'].map(t=>el('th',t)));
+const DONE={add:'added',remove:'removed',start:'started',stop:'stopped',config:'settings applied',clear:'history cleared'};
+let rows=[],CATALOG={},ids='';
+async function post(action,id,cfg,label){
+  try{const r=await fetch('/api/action',{method:'POST',headers:head,body:JSON.stringify({action,id,cfg})}),d=await r.json();
+    if(d.error){toast(d.error,true);return false}toast(`${label}: ${DONE[action]}`);return true}catch(e){toast('Server not reachable',true);return false}
+}
+async function send(action,row){
+  const cfg=Object.fromEntries(Object.entries(row.inputs).map(([k,i])=>[k,k==='tools'?i.checked:i.value]));
+  if(await post(action,row.id,action==='start'||action==='config'?cfg:null,cfg.name)&&(action==='start'||action==='config'))row.dirty=false;
+}
+function choose(title,selected,isNew,done){
+  $('apititle').textContent=title;$('newfields').hidden=!isNew;$('newname').value=$('newport').value='';
+  const boxes={},all=el('input');all.type='checkbox';all.checked=selected.length===Object.keys(CATALOG).length;all.onchange=()=>Object.values(boxes).forEach(b=>b.checked=all.checked);
+  const line=(box,text)=>{const l=el('label');l.style.display='block';l.append(box,' '+text);return l};
+  $('checks').replaceChildren(line(all,'All'),...Object.entries(CATALOG).map(([k,t])=>{const b=el('input');b.type='checkbox';b.checked=selected.includes(k);boxes[k]=b;return line(b,t)}));
+  $('apiok').onclick=async()=>{const cfg={apis:Object.keys(boxes).filter(k=>boxes[k].checked)};if(isNew){if($('newname').value)cfg.name=$('newname').value;if($('newport').value)cfg.port=$('newport').value}if(await done(cfg))$('apidlg').close()};
+  $('apidlg').showModal();
+}
+$('apicancel').onclick=()=>$('apidlg').close();
+$('add').onclick=()=>choose('New fake API',Object.keys(CATALOG),true,cfg=>post('add',0,cfg,cfg.name||'Fake API'));
+function makeRow(id){
+  const row={id,inputs:{},dirty:false},tr=el('tr');
+  for(const k in FIELDS){const i=el(OPTIONS[k]?'select':'input');if(OPTIONS[k])i.append(...OPTIONS[k].map(v=>el('option',v)));if(k==='tools')i.type='checkbox';i.setAttribute('aria-label',FIELDS[k]);i.oninput=()=>row.dirty=true;row.inputs[k]=i;const td=el('td');td.append(i);tr.append(td)}
+  row.inputs.answer.style.minWidth='160px';row.status=el('td');
+  const apis=el('td');row.apis=el('button','APIs');row.apis.onclick=()=>choose('Simulated APIs',row.selected,false,cfg=>post('config',id,cfg,row.inputs.name.value));apis.append(row.apis);
+  const act=el('td');act.style.whiteSpace='nowrap';row.power=el('button','OFF');row.power.onclick=()=>send(row.running?'stop':'start',row);act.append(row.power);
+  for(const [t,a,c] of [['Apply','config'],['Clear','clear'],['−','remove','red']]){const b=el('button',t,c);b.onclick=()=>send(a,row);act.append(b)}
+  tr.append(apis,row.status,act);$('servers').append(tr);return row;
+}
+function show(r){$('detail').replaceChildren(el('h3',`${r.method} ${r.path} → ${r.status}`),el('pre',JSON.stringify(r.headers,null,2)),el('b','Request'),el('pre',r.body||'–'),el('b','Response'),el('pre',r.response||'–'))}
+function table(cols,lines){const w=el('div',undefined,'scroll'),t=el('table'),h=el('tr');h.append(...cols.map(c=>el('th',c)));const b=el('tbody');for(const l of lines){const tr=el('tr');tr.append(...l.map(v=>el('td',v)));b.append(tr)}t.append(h,b);w.append(t);return w}
+async function tick(){
+  try{const res=await fetch('/api/state',{headers:head});
+    if(!res.ok)$('msg').textContent='Access token missing or outdated. Please open the complete link.';else{
+    const json=await res.json(),data=json.servers;CATALOG=json.apis;$('msg').textContent='';
+    const now=data.map(s=>s.id).join();if(now!==ids){ids=now;$('servers').replaceChildren();rows=data.map(s=>makeRow(s.id))}
+    for(const [n,s] of data.entries()){const r=rows[n];r.running=s.running;r.selected=s.cfg.apis;r.apis.textContent=`APIs ${s.cfg.apis.length}`;
+      r.status.textContent=s.running?'Running':'Stopped';r.power.textContent=s.running?'ON':'OFF';r.power.className=s.running?'green':'';
+      for(const k in FIELDS){const i=r.inputs[k];i.disabled=s.running&&['name','host','port'].includes(k);if(r.dirty||i===document.activeElement)continue;if(k==='tools')i.checked=!!s.cfg[k];else i.value=s.cfg[k]}}
+    const hist=data.flatMap(s=>s.history.map(r=>({...r,server:s.cfg.name}))).sort((a,b)=>b.time.localeCompare(a.time)),count=data.flatMap(s=>s.requests);
+    $('apis').replaceChildren(...Object.entries(GROUPS).flatMap(([g,list])=>[el('h3',g),table(['API','Endpoint','Requests','Errors','Avg ms','Last'],list.map(([name,path,re])=>{
+      const hit=count.filter(x=>re.test(x.path)),h=hist.filter(r=>re.test(r.path)),sum=l=>l.reduce((n,x)=>n+x.count,0);
+      return [name,path,sum(hit),sum(hit.filter(x=>x.status>=400)),h.length?Math.round(h.reduce((n,r)=>n+r.ms,0)/h.length):'–',h[0]?.time||'–']}))]));
+    const q=$('q').value.toLowerCase();
+    $('rows').replaceChildren(...hist.filter(r=>JSON.stringify(r).toLowerCase().includes(q)).map(r=>{const tr=el('tr',undefined,r.status>=400?'err':'');tr.style.cursor='pointer';tr.append(...[r.time,r.server,r.method+' '+r.path,r.status,r.ms+' ms',r.note].map(v=>el('td',v)));tr.onclick=()=>show(r);return tr}));
+  }}catch(e){$('msg').textContent='Server not reachable.'}
+  setTimeout(tick,1500);
+}
+tick();
+</script></html>
