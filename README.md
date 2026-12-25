@@ -1,8 +1,9 @@
-# {fake:api} server (2.1 β)
+# {fake:API} server (2.1 beta)
 
-**Your offline AI API testing environment.**
+<img width="589" height="608" alt="image" src="https://github.com/user-attachments/assets/4ac61eba-cdb3-457c-839b-dc235ba169d8" />
 
-A lightweight, self-contained mock server for testing applications against simulated AI APIs.
+
+**A lightweight, self-contained mock server for testing applications against simulated AI APIs.**
 
 Instead of pointing your application at paid services and incurring token costs, you can run this tool locally or within a trusted local network to test your application independently of external services.
 
