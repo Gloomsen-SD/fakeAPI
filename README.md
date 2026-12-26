@@ -1,4 +1,6 @@
-# {fake:API} server (2.1 beta)
+<img width="84" height="44" alt="image" src="https://github.com/user-attachments/assets/85d4e48c-3cb0-4a9f-8209-993e1ca61982" />
+
+# v0.2.1beta
 
 <img width="589" height="608" alt="image" src="https://github.com/user-attachments/assets/4ac61eba-cdb3-457c-839b-dc235ba169d8" />
 
