@@ -18,11 +18,12 @@ Simulate responses, streaming, tool calls, delays and errors. No actual AI is in
 - Streaming responses, including interrupted streams.
 - Simulated tool calls.
 - Request inspector and per-API statistics in the application and web dashboard.
-- System, light and dark themes.
+- 100% written in Python and therefore runs on Windows, Linux, and Mac with Python 3.9 or later.
 - API profiles can be saved and loaded as JSON files (desktop app only).
 - Response filter that removes potentially active content.
 - Local operation without external API dependencies or internet access.
 - Optional network access for self-contained testing environments within trusted local networks.
+- Optional headless operation.
 
 ## Quick Start
 
