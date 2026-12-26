@@ -238,3 +238,13 @@ See the [LICENSE](LICENSE) file for details.
 Product, service and company names mentioned in this project belong to their respective owners.
 
 This project is an independent development tool and is not affiliated with, endorsed by or sponsored by OpenAI, Anthropic, Google, Microsoft or any other service provider mentioned in the documentation.
+
+## AI Assistance Disclosure
+
+This application was developed with the assistance of AI tools.
+
+AI was used as a supporting tool during development, including code generation, problem-solving and documentation.
+
+The project design, implementation decisions, integration and final responsibility remain with the human developer.
+
+
