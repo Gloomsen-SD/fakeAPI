@@ -1,4 +1,4 @@
-# v0.2.1beta
+# v0.2.2beta
 
 **A lightweight, self-contained mock server for testing applications against simulated AI APIs.**
 
