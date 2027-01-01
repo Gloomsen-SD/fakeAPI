@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0 beta
+
+- Dashboard only: desktop app, profiles, logo and customtkinter removed
+- Each fake API simulates one provider, chosen from a dropdown
+- New dashboard design
+- Fixed: QwenTTS was treated as LM Studio
+
 ## 2.1.0 beta
 
 - First beta release

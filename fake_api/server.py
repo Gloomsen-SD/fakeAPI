@@ -33,6 +33,13 @@ def error_body(style, code, msg):
 
 APIS = {'openai_v1':'OpenAI /v1','openai_v0':'OpenAI /v0','anthropic':'Anthropic','gemini':'Gemini','ollama':'Ollama',
         'openai_tts':'OpenAI TTS','eleven':'ElevenLabs','qwen':'QwenTTS','piper':'PiperTTS','openai_img':'OpenAI Images','sd':'SD WebUI','lmstudio':'LM Studio'}
+# One fake API simulates exactly one provider.
+PROVIDERS = {'openai':'OpenAI','anthropic':'Anthropic','gemini':'Google Gemini','ollama':'Ollama','lmstudio':'LM Studio',
+             'elevenlabs':'ElevenLabs','qwen':'QwenTTS','piper':'PiperTTS','sd':'Stable Diffusion WebUI'}
+PROVIDER_APIS = {p: {p} for p in PROVIDERS} | {'openai': {'openai_v1','openai_v0','openai_tts','openai_img'}, 'elevenlabs': {'eleven'}}
+
+def enabled(cfg): return PROVIDER_APIS[cfg.get('provider', 'openai')]
+
 API_OF = {'openai_chat':'openai_v1','embeddings':'openai_v1','anthropic':'anthropic','gemini':'gemini','ollama':'ollama','openai_tts':'openai_tts',
           'eleven_tts':'eleven','qwen_tts':'qwen','piper_tts':'piper','openai_image':'openai_img','sd_image':'sd'}
 UNSAFE = re.compile(r'<\s*(script|iframe|object|embed)\b.*?(<\s*/\s*\1\s*>|$)|<\s*/?\s*(script|iframe|object|embed|meta|link|base|form)\b[^>]*>'
@@ -140,15 +147,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         p = urlsplit(self.path).path.rstrip('/')
-        apis = self.owner.cfg.get('apis', APIS)
+        apis = enabled(self.owner.cfg)
         if p == '/voices' and 'piper' in apis: return self.send(200, {'fake-voice': {'language': {'code': 'de_DE'}}})
         if p == '/files/speech.wav' and 'qwen' in apis:
             n = parse_qs(urlsplit(self.path).query).get('n', ['10'])[0]
             return self.send(200, payloads.wav('x' * min(int(n) if n.isdigit() else 10, 500)), 'audio/wav')
         if p.startswith('/api/v0/') or p.startswith('/api/v1/'): return self.lms_get(p, apis)
         if p.startswith('/v0/') and 'openai_v0' in apis: p = '/v1/' + p[4:]
-        if p in ('/v1/models', '/models'): self.send(200, {'object': 'list', 'data': [{'id': 'fake-model', 'object': 'model', 'created': 0, 'owned_by': 'fake-api'}]})
-        elif p == '/api/tags': self.send(200, {'models': [{'name': 'fake-model', 'model': 'fake-model'}]})
+        if p in ('/v1/models', '/models') and 'openai_v1' in apis: self.send(200, {'object': 'list', 'data': [{'id': 'fake-model', 'object': 'model', 'created': 0, 'owned_by': 'fake-api'}]})
+        elif p == '/api/tags' and 'ollama' in apis: self.send(200, {'models': [{'name': 'fake-model', 'model': 'fake-model'}]})
         elif p in ('', '/health', '/healthz'): self.send(200, {'status': 'ok', 'server': self.owner.cfg['name'], 'port': self.owner.cfg['port']})
         elif p == '/__metrics': self.send(200, self.owner.metrics())
         else: self.send(404, error_body('openai', 404, 'Unknown endpoint'))
@@ -181,8 +188,9 @@ class Handler(BaseHTTPRequestHandler):
             m = re.fullmatch(pattern, path)
             if m: break
         else: return self.send(404, error_body('openai', 404, 'Unknown endpoint'))
-        api = 'openai_v0' if v0 else 'lmstudio' if path.startswith(('/api/v0/', '/api/v1/')) else API_OF[name]
-        if api not in cfg.get('apis', APIS): return self.send(404, error_body(style, 404, f'{APIS[api]} is not enabled on this server'))
+        lms = path.startswith(('/api/v0/', '/api/v1/')) and name != 'qwen_tts'  # QwenTTS shares the /api/v1/ prefix
+        api = 'openai_v0' if v0 else 'lmstudio' if lms else API_OF[name]
+        if api not in enabled(cfg): return self.send(404, error_body(style, 404, f'{APIS[api]} is not simulated by this provider'))
         data = clean(data)
         h, key = self.headers, cfg['key']
         if key and key not in (h.get('Authorization', '').removeprefix('Bearer '), h.get('x-api-key'), h.get('xi-api-key'), h.get('x-goog-api-key'), parse_qs(url.query).get('key', [''])[0]):

@@ -1,4 +1,4 @@
-"""Entry point. Without options the desktop app starts; -dashboard or -host run headless."""
+"""Entry point: starts the fake APIs and the web dashboard."""
 import argparse, os, sys, time
 
 def attach_console():
@@ -10,7 +10,7 @@ def attach_console():
         if ctypes.windll.kernel32.AttachConsole(-1): target = 'CONOUT$'
     sys.stdout = sys.stderr = open(target, 'w', encoding='utf-8')
 
-def headless(args):
+def run(args):
     from fake_api import web
     from fake_api.manager import Manager
     manager, host = Manager(), args.host or '127.0.0.1'
@@ -29,15 +29,13 @@ def headless(args):
 def main():
     attach_console()
     p = argparse.ArgumentParser(description='{fake:api} server')
-    p.add_argument('-dashboard', '--dashboard', action='store_true', help='headless: web dashboard only')
-    p.add_argument('-host', '--host', choices=['localhost', '127.0.0.1', '0.0.0.0'], help='headless: address to listen on')
+    p.add_argument('-dashboard', '--dashboard', action='store_true', help='kept for compatibility, has no effect')
+    p.add_argument('-host', '--host', choices=['localhost', '127.0.0.1', '0.0.0.0'], help='address to listen on')
     p.add_argument('-port', '--port', type=int, default=8765, help='dashboard port (default 8765)')
     p.add_argument('-token', '--token', help='fixed access token instead of a random one')
     p.add_argument('-no-browser', '--no-browser', action='store_true', help='do not open a browser')
     args = p.parse_args()
-    if args.dashboard or args.host: return headless(args)
-    from fake_api.app import main as gui
-    gui()
+    run(args)
 
 if __name__ == '__main__':
     main()

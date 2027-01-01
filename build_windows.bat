@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
 py -m pip install --upgrade pip
-py -m pip install pyinstaller customtkinter
-py -m PyInstaller --noconfirm --clean --windowed --icon assets/app.ico --add-data "assets;assets" --collect-all customtkinter --add-data "fake_api/help.md;fake_api" --add-data "fake_api/dashboard.html;fake_api" --name fakeAPI main.py
+py -m pip install pyinstaller
+py -m PyInstaller --noconfirm --clean --console --add-data "fake_api/help.md;fake_api" --add-data "fake_api/dashboard.html;fake_api" --name fakeAPI main.py
 echo EXE: dist\fakeAPI\fakeAPI.exe
 pause

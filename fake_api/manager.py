@@ -1,14 +1,15 @@
 """Thread-safe server management shared by the desktop app and the web dashboard."""
 import itertools, threading
-from .server import FakeServer, APIS
+from .server import FakeServer, PROVIDERS
 
 LIMIT, START = 10, 2
 HOSTS = ['localhost', '127.0.0.1', '0.0.0.0']
 CODES = (200, 400, 401, 403, 404, 408, 429, 500, 502, 503, 504)
 
 def validate(d):
-    c = {k: str(d[k]) for k in ('name', 'host', 'key', 'answer')} | {k: int(d[k]) for k in ('port', 'code', 'delay', 'every', 'abort')}
-    c |= {'tools': str(d['tools']) not in ('False', '0', ''), 'apis': [a for a in d.get('apis', list(APIS)) if a in APIS]}
+    c = {k: str(d[k]) for k in ('name', 'host', 'key', 'answer', 'provider')} | {k: int(d[k]) for k in ('port', 'code', 'delay', 'every', 'abort')}
+    c |= {'tools': str(d['tools']) not in ('False', '0', '')}
+    if c['provider'] not in PROVIDERS: raise ValueError('Unknown provider')
     if c['host'] not in HOSTS: raise ValueError('Host must be localhost, 127.0.0.1 or 0.0.0.0')
     if not (1 <= c['port'] <= 65535 and c['code'] in CODES and 0 <= c['delay'] <= 120000 and c['every'] >= 0 and c['abort'] >= 0):
         raise ValueError('Invalid value (port, HTTP code, delay, every N or cut after)')
@@ -26,7 +27,7 @@ class Manager:
         ports, names = {i['cfg']['port'] for i in self.items}, {i['cfg']['name'] for i in self.items}
         return {'name': next(f'fake:api-{n}' for n in itertools.count(1) if f'fake:api-{n}' not in names), 'host': '127.0.0.1',
                 'port': next(p for p in itertools.count(8000) if p not in ports), 'code': 200, 'delay': 0, 'key': '',
-                'answer': 'Hello! This is a fake API response.', 'every': 0, 'abort': 0, 'tools': True, 'apis': list(APIS)}
+                'answer': 'Hello! This is a fake API response.', 'every': 0, 'abort': 0, 'tools': True, 'provider': 'openai'}
 
     def add(self, cfg):
         with self.lock:
@@ -56,14 +57,6 @@ class Manager:
                 elif action not in ('start', 'stop', 'clear', 'config'): raise ValueError('Unknown action')
             except StopIteration: return 'Fake API not found'
             except (ValueError, KeyError, TypeError, OSError) as e: return str(e)
-
-    def load(self, cfgs):
-        with self.lock:
-            if not 1 <= len(cfgs) <= LIMIT: raise ValueError(f'A profile needs 1 to {LIMIT} entries')
-            new = [validate(self.default() | c) for c in cfgs]
-            for i in self.items:
-                if i['server']: i['server'].stop()
-            self.items = [{'id': next(self.ids), 'cfg': c, 'server': None} for c in new]
 
     def state(self):
         with self.lock:

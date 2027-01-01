@@ -14,20 +14,16 @@ Running servers: press **Apply**. Name, host and port can only be changed while 
 - **Cut after**: streams end after N parts.
 - **Tools**: the model calls the first tool you send.
 
-## How do I add or remove fake APIs?
-Use **+** (up to 10) and **−**. The **APIs** button selects what a server simulates.
+## How do I choose the provider?
+Each fake API simulates exactly one provider. Pick it in the **Provider** list; it applies at once. Use **New fake API** (up to 10) for a second provider on another port.
 
 ## What does the safety filter do?
 It removes active content (scripts, event handlers, `javascript:` links, control characters) from responses. It is a precaution, not a guarantee.
-
-## Are profiles available in the web dashboard?
-No. Loading and saving profiles, remote access and About are in the desktop app only.
 
 ## What should I know about statistics, filter and API key?
 - `GET /` counts as PiperTTS; `/v0/embeddings` counts twice.
 - The server name in `/health` and paths in `/__metrics` are not filtered.
 - API key, delay and simulated errors apply to POST requests only.
-- `-port`, `-token` and `-no-browser` need `-dashboard` or `-host`.
 
 # Simulated APIs
 
